@@ -55,6 +55,7 @@ function showError(msg) {
 function setOnlineStatus(online, label) {
   state.online = online;
   el.daemonDot.className = `dot ${online ? "online" : "offline"}`;
+  el.daemonStatus.className = `pill ${online ? "online" : "offline"}`;
   el.daemonStatus.textContent = label || (online ? "mihomo online" : "daemon offline");
 }
 
@@ -106,11 +107,11 @@ function renderNodes() {
     if (delay === "testing") {
       delaySpan.textContent = "...";
     } else if (delay === -1) {
-      delaySpan.textContent = "timeout";
+      delaySpan.textContent = "Timed out";
       delaySpan.classList.add("slow");
     } else if (typeof delay === "number" && delay > 0) {
       delaySpan.textContent = `${delay} ms`;
-      delaySpan.classList.add(delay < 150 ? "fast" : delay < 400 ? "medium" : "slow");
+      delaySpan.classList.add("fast");
     } else {
       delaySpan.textContent = "";
     }
@@ -223,7 +224,7 @@ async function pingAllNodes() {
 
   await Promise.all(Array.from({ length: Math.min(concurrency, targets.length) }, worker));
   el.pingAllBtn.disabled = false;
-  el.pingAllBtn.textContent = "Ping";
+  el.pingAllBtn.textContent = "Test";
 }
 
 function toggleSettings(show) {
