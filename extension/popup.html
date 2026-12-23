@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GW Browser VPN</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <span class="dot" id="daemonDot"></span>
+        <h1>GW Browser VPN</h1>
+      </div>
+      <div class="header-actions">
+        <span class="pill" id="daemonStatus">Checking...</span>
+        <button class="icon-btn" id="settingsBtn" title="Settings">⚙️</button>
+      </div>
+    </header>
+
+    <section class="banner hidden" id="errorBanner"></section>
+
+    <!-- Main View -->
+    <main id="mainView">
+      <section class="power-card">
+        <div class="power-info">
+          <div class="power-title" id="powerStateText">Browser Proxy OFF</div>
+          <div class="power-sub" id="activeNodeText">Direct browser traffic</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="powerToggle" />
+          <span class="slider"></span>
+        </label>
+      </section>
+
+      <section class="mode-bar">
+        <button class="mode-btn" data-mode="rule">Rule (CN Direct)</button>
+        <button class="mode-btn" data-mode="global">Global</button>
+        <button class="mode-btn" data-mode="direct">Direct</button>
+      </section>
+
+      <section class="toolbar">
+        <input type="search" id="searchInput" placeholder="Filter nodes (e.g. 香港, 美国, AUTO)..." />
+        <button class="btn-secondary" id="pingAllBtn" title="Test node latency">Ping</button>
+      </section>
+
+      <section class="node-list" id="nodeList">
+        <div class="empty-state">Connecting to local mihomo daemon...</div>
+      </section>
+    </main>
+
+    <!-- Settings View -->
+    <section id="settingsView" class="settings hidden">
+      <h2>Daemon Settings</h2>
+      <label class="field">
+        <span>Controller URL</span>
+        <input type="text" id="cfgControllerUrl" placeholder="http://127.0.0.1:9090" />
+      </label>
+      <label class="field">
+        <span>API Secret (from local/secret.txt)</span>
+        <input type="password" id="cfgSecret" placeholder="Paste secret token" />
+      </label>
+      <div class="field-row">
+        <label class="field">
+          <span>Proxy Host</span>
+          <input type="text" id="cfgProxyHost" placeholder="127.0.0.1" />
+        </label>
+        <label class="field">
+          <span>Mixed Port</span>
+          <input type="number" id="cfgProxyPort" placeholder="7890" />
+        </label>
+      </div>
+      <label class="field">
+        <span>Proxy Group Name</span>
+        <input type="text" id="cfgProxyGroup" placeholder="PROXY" />
+      </label>
+      <label class="field">
+        <span>Extra Bypass Domains (comma-separated)</span>
+        <input type="text" id="cfgBypassDomains" placeholder="example.local, intranet.corp" />
+      </label>
+      <div class="settings-actions">
+        <button class="btn-secondary" id="cancelSettingsBtn">Back</button>
+        <button class="btn-primary" id="saveSettingsBtn">Save &amp; Connect</button>
+      </div>
+    </section>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

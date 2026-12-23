@@ -1,0 +1,17 @@
+# Local secrets, subscriptions, generated mihomo configs, and logs
+local/
+.env
+*.env
+!.env.example
+*.module
+*.yaml
+*.yml
+!example*.yaml
+
+# Build outputs
+dist/
+
+# OS / Editor
+.DS_Store
+__pycache__/
+*.pyc
