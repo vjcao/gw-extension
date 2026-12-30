@@ -57,28 +57,38 @@ cmd_install() {
   mkdir -p "$LOCAL_DIR/bin"
   echo "Downloading latest mihomo release for $target..."
   python3 - "$target" "$LOCAL_DIR/bin/mihomo" <<'PY'
-import gzip, json, os, re, sys, urllib.request
+import gzip, os, re, sys, urllib.error, urllib.request
 
 target, out_path = sys.argv[1], sys.argv[2]
 req = urllib.request.Request(
-    "https://api.github.com/repos/MetaCubeX/mihomo/releases/latest",
+    "https://github.com/MetaCubeX/mihomo/releases/latest",
+    method="HEAD",
     headers={"User-Agent": "chrome-gw-client"},
 )
 with urllib.request.urlopen(req, timeout=20) as resp:
-    rel = json.loads(resp.read().decode("utf-8"))
+    final_url = resp.geturl()
 
-pat = re.compile(rf"^mihomo-{re.escape(target)}-v.*\.gz$")
-asset = next((a for a in rel.get("assets", []) if pat.match(a["name"])), None)
-if not asset and target == "linux-amd64-compatible":
-    pat2 = re.compile(r"^mihomo-linux-amd64-v.*\.gz$")
-    asset = next((a for a in rel.get("assets", []) if pat2.match(a["name"])), None)
-if not asset:
-    raise SystemExit(f"Could not find release asset for {target}")
+m = re.search(r"/releases/tag/([^/?#]+)", final_url)
+if not m:
+    raise SystemExit(f"Could not resolve latest mihomo tag from {final_url}")
+tag = m.group(1)
 
-print(f"Downloading {asset['name']}...")
-req2 = urllib.request.Request(asset["browser_download_url"], headers={"User-Agent": "chrome-gw-client"})
-with urllib.request.urlopen(req2, timeout=60) as resp:
-    data = gzip.decompress(resp.read())
+candidates = [target, "linux-amd64"] if target == "linux-amd64-compatible" else [target]
+data = None
+for cand in candidates:
+    asset = f"mihomo-{cand}-{tag}.gz"
+    url = f"https://github.com/MetaCubeX/mihomo/releases/download/{tag}/{asset}"
+    print(f"Downloading {asset}...")
+    try:
+        req2 = urllib.request.Request(url, headers={"User-Agent": "chrome-gw-client"})
+        with urllib.request.urlopen(req2, timeout=60) as resp:
+            data = gzip.decompress(resp.read())
+        break
+    except urllib.error.HTTPError:
+        continue
+
+if data is None:
+    raise SystemExit(f"Could not download mihomo {tag} for {target}")
 
 with open(out_path, "wb") as f:
     f.write(data)

@@ -59,6 +59,24 @@ function Find-Mihomo {
     return $null
 }
 
+function Get-LatestMihomoTag {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $req = [System.Net.HttpWebRequest]::Create("https://github.com/MetaCubeX/mihomo/releases/latest")
+    $req.Method = "HEAD"
+    $req.AllowAutoRedirect = $true
+    $req.UserAgent = "chrome-gw-client"
+    $resp = $req.GetResponse()
+    try {
+        $finalUrl = $resp.ResponseUri.AbsoluteUri
+    } finally {
+        $resp.Close()
+    }
+    if ($finalUrl -match "/releases/tag/([^/?#]+)") {
+        return $Matches[1]
+    }
+    throw "Could not determine latest mihomo release tag from $finalUrl"
+}
+
 function Cmd-Install {
     $existing = Find-Mihomo
     if ($existing) {
@@ -67,25 +85,38 @@ function Cmd-Install {
     }
 
     New-Item -ItemType Directory -Force -Path $BinDir | Out-Null
-    $arch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "amd64-compatible" }
-    Write-Host "Fetching latest mihomo release for Windows ($arch)..."
-
-    $headers = @{ "User-Agent" = "chrome-gw-client" }
-    $release = Invoke-RestMethod -Uri "https://api.github.com/repos/MetaCubeX/mihomo/releases/latest" -Headers $headers
-    $asset = $release.assets | Where-Object { $_.name -match "^mihomo-windows-$arch-v.*\.zip$" } | Select-Object -First 1
-    if (-not $asset -and $arch -eq "amd64-compatible") {
-        $asset = $release.assets | Where-Object { $_.name -match "^mihomo-windows-amd64-v.*\.zip$" } | Select-Object -First 1
-    }
-    if (-not $asset) {
-        throw "Could not find a Windows ($arch) zip asset in the latest mihomo release. Download manually from https://github.com/MetaCubeX/mihomo/releases and place mihomo.exe in $LocalBin"
+    $candidates = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") {
+        @("arm64")
+    } else {
+        @("amd64-compatible", "amd64")
     }
 
-    $zipPath = Join-Path $BinDir $asset.name
+    Write-Host "Resolving latest mihomo release (no GitHub API rate limit)..."
+    $tag = Get-LatestMihomoTag
+    Write-Host "Latest mihomo version: $tag"
+
+    $zipPath = Join-Path $BinDir "mihomo.zip"
     $extractDir = Join-Path $BinDir "_extract"
     if (Test-Path $extractDir) { Remove-Item -Recurse -Force $extractDir }
 
-    Write-Host "Downloading $($asset.name)..."
-    Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zipPath -Headers $headers
+    $downloaded = $false
+    foreach ($arch in $candidates) {
+        $assetName = "mihomo-windows-$arch-$tag.zip"
+        $url = "https://github.com/MetaCubeX/mihomo/releases/download/$tag/$assetName"
+        Write-Host "Downloading $assetName..."
+        try {
+            Invoke-WebRequest -Uri $url -OutFile $zipPath -UseBasicParsing -Headers @{ "User-Agent" = "chrome-gw-client" }
+            $downloaded = $true
+            break
+        } catch {
+            Write-Host "  Not found for $arch, trying fallback..."
+        }
+    }
+
+    if (-not $downloaded) {
+        throw "Could not download mihomo $tag for Windows. Download manually from https://github.com/MetaCubeX/mihomo/releases/tag/$tag and place mihomo.exe in $LocalBin"
+    }
+
     Expand-Archive -Path $zipPath -DestinationPath $extractDir -Force
 
     $exe = Get-ChildItem -Path $extractDir -Filter "*.exe" -Recurse | Select-Object -First 1
