@@ -12,7 +12,9 @@ PLIST_PATH="$HOME/Library/LaunchAgents/io.gwclient.mihomo.plist"
 mkdir -p "$LOCAL_DIR"
 
 find_mihomo() {
-  if command -v mihomo >/dev/null 2>&1; then
+  if [[ -x "$LOCAL_DIR/bin/mihomo" ]]; then
+    echo "$LOCAL_DIR/bin/mihomo"
+  elif command -v mihomo >/dev/null 2>&1; then
     command -v mihomo
   elif [[ -x /opt/homebrew/bin/mihomo ]]; then
     echo /opt/homebrew/bin/mihomo
@@ -28,12 +30,61 @@ cmd_install() {
     echo "mihomo is already installed at: $(find_mihomo)"
     return 0
   fi
-  if ! command -v brew >/dev/null 2>&1; then
+  if [[ "$(uname -s)" == "Darwin" ]] && command -v brew >/dev/null 2>&1; then
+    echo "Installing mihomo via Homebrew..."
+    brew install mihomo
+    return 0
+  fi
+
+  # Linux / WSL fallback: download latest official binary into local/bin/mihomo
+  local os_name arch_name target
+  os_name="$(uname -s | tr '[:upper:]' '[:lower:]')"
+  arch_name="$(uname -m)"
+  case "$arch_name" in
+    x86_64|amd64) target="linux-amd64-compatible" ;;
+    aarch64|arm64) target="linux-arm64" ;;
+    *)
+      echo "Unsupported architecture: $arch_name. Install mihomo manually from https://github.com/MetaCubeX/mihomo/releases" >&2
+      exit 1
+      ;;
+  esac
+
+  if [[ "$os_name" != "linux" ]]; then
     echo "Homebrew not found. Install mihomo manually from https://github.com/MetaCubeX/mihomo/releases" >&2
     exit 1
   fi
-  echo "Installing mihomo via Homebrew..."
-  brew install mihomo
+
+  mkdir -p "$LOCAL_DIR/bin"
+  echo "Downloading latest mihomo release for $target..."
+  python3 - "$target" "$LOCAL_DIR/bin/mihomo" <<'PY'
+import gzip, json, os, re, sys, urllib.request
+
+target, out_path = sys.argv[1], sys.argv[2]
+req = urllib.request.Request(
+    "https://api.github.com/repos/MetaCubeX/mihomo/releases/latest",
+    headers={"User-Agent": "chrome-gw-client"},
+)
+with urllib.request.urlopen(req, timeout=20) as resp:
+    rel = json.loads(resp.read().decode("utf-8"))
+
+pat = re.compile(rf"^mihomo-{re.escape(target)}-v.*\.gz$")
+asset = next((a for a in rel.get("assets", []) if pat.match(a["name"])), None)
+if not asset and target == "linux-amd64-compatible":
+    pat2 = re.compile(r"^mihomo-linux-amd64-v.*\.gz$")
+    asset = next((a for a in rel.get("assets", []) if pat2.match(a["name"])), None)
+if not asset:
+    raise SystemExit(f"Could not find release asset for {target}")
+
+print(f"Downloading {asset['name']}...")
+req2 = urllib.request.Request(asset["browser_download_url"], headers={"User-Agent": "chrome-gw-client"})
+with urllib.request.urlopen(req2, timeout=60) as resp:
+    data = gzip.decompress(resp.read())
+
+with open(out_path, "wb") as f:
+    f.write(data)
+os.chmod(out_path, 0o755)
+print(f"Installed mihomo -> {out_path}")
+PY
 }
 
 cmd_import() {
